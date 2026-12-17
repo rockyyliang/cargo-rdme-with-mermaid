@@ -270,6 +270,32 @@ let report = run(&options, &cwd)?;
 println!("{} diagram(s), {:?}", report.generated.diagrams.len(), report.outcome);
 ```
 
+### Workspace xtasks
+
+Add this crate and `clap` (with `derive`) to a workspace's `xtask` package. For an xtask
+located directly under the workspace root, the following implements `cargo xtask rdme`:
+
+```rust
+use cargo_rdme_with_mermaid::workspace::RdmeArgs;
+use clap::Parser;
+use std::path::Path;
+
+#[derive(Parser)]
+enum Task { Rdme(RdmeArgs) }
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let Task::Rdme(args) = Task::parse();
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.toml");
+    Ok(args.run(&manifest, &std::env::current_dir()?)?)
+}
+```
+
+With `xtask = "run --quiet --package xtask --"` under `[alias]` in `.cargo/config.toml`, run
+`cargo xtask rdme gen` inside a member or `cargo xtask rdme check --all` from the workspace.
+Use repeated `-p NAME` to select specific members. `--all` selects members with marked READMEs.
+Workspace `[intralinks]` defaults fill unset crate settings. Top-level generated paragraphs
+wrap at 100 columns (override with `--width`). `gen --force` permits overwriting dirty READMEs.
+
 <!-- cargo-rdme end -->
 
 ## License

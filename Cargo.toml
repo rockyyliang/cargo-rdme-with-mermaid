@@ -1,6 +1,6 @@
 [package]
 name = "cargo-rdme-with-mermaid"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.96.0"
 description = "Cargo command that generates your README from crate docs, like cargo-rdme, with simple-mermaid diagrams expanded inline"
@@ -40,6 +40,7 @@ dunce = "1.0.5"
 # Same version and features as cargo-rdme, so the dependency graph does not grow.
 gix = { version = "0.87.1", default-features = false, features = ["status", "dirwalk", "sha1"] }
 proc-macro2 = { version = "1.0.107", features = ["span-locations"] }
+pulldown-cmark = { version = "0.13", default-features = false }
 quote = "1.0.35"
 syn = { version = "3.0.6", features = ["full", "parsing", "printing"] }
 thiserror = "2.0.20"
