@@ -172,6 +172,7 @@ The extraction stage never executes macros. Other macro-valued doc attributes, s
 
 ```mermaid
 flowchart LR
+    ws["Workspace runner: select members<br/>and apply intralink defaults"] -->|each member| src
     src["Entry file<br/>(src/lib.rs or main.rs)"] --> parse["syn: crate-level<br/>#![doc] attributes"]
     parse --> text["String literals<br/>(//! and /*! */)"]
     parse --> mmd["simple_mermaid::mermaid!(#quot;file#quot;)"]
@@ -182,8 +183,9 @@ flowchart LR
     doc --> transforms["cargo-rdme transforms<br/>hidden lines · rust tags · intralinks"]
     transforms --> inject["cargo-rdme injection<br/>markers · heading levels"]
     inject --> bytes["Serialized README<br/>(LF or CRLF)"]
-    bytes --> check{"--check?"}
-    check -- yes --> cmp["Compare bytes; exit 3 if stale"]
+    bytes -->|single-package CLI| check{"Check mode?"}
+    bytes -->|workspace runner| wrap["Reflow generated paragraphs"] --> check
+    check -- yes --> cmp["Compare bytes; report stale README"]
     check -- no --> write["Write if changed<br/>(git overwrite protection)"]
 ```
 
@@ -269,6 +271,32 @@ let options = resolve_options(CmdOptions { check: true, ..Default::default() }, 
 let report = run(&options, &cwd)?;
 println!("{} diagram(s), {:?}", report.generated.diagrams.len(), report.outcome);
 ```
+
+### Workspace xtasks
+
+Add this crate and `clap` (with `derive`) to a workspace's `xtask` package. For an xtask
+located directly under the workspace root, the following implements `cargo xtask rdme`:
+
+```rust
+use cargo_rdme_with_mermaid::workspace::RdmeArgs;
+use clap::Parser;
+use std::path::Path;
+
+#[derive(Parser)]
+enum Task { Rdme(RdmeArgs) }
+
+fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let Task::Rdme(args) = Task::parse();
+    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.toml");
+    Ok(args.run(&manifest, &std::env::current_dir()?)?)
+}
+```
+
+With `xtask = "run --quiet --package xtask --"` under `[alias]` in `.cargo/config.toml`, run
+`cargo xtask rdme gen` inside a member or `cargo xtask rdme check --all` from the workspace.
+Use repeated `-p NAME` to select specific members. `--all` selects members with marked READMEs.
+Workspace `[intralinks]` defaults fill unset crate settings. Top-level generated paragraphs
+wrap at 100 columns (override with `--width`). `gen --force` permits overwriting dirty READMEs.
 
 <!-- cargo-rdme end -->
 
