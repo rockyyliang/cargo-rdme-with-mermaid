@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.1 — unreleased
+## 0.1.1-reflow-test
 
 - Add an embeddable workspace README command with package selection, inherited intralink settings,
   and Markdown paragraph wrapping. Existing single-package CLI behavior is unchanged.

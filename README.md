@@ -172,6 +172,7 @@ The extraction stage never executes macros. Other macro-valued doc attributes, s
 
 ```mermaid
 flowchart LR
+    ws["Workspace runner: select members<br/>and apply intralink defaults"] -->|each member| src
     src["Entry file<br/>(src/lib.rs or main.rs)"] --> parse["syn: crate-level<br/>#![doc] attributes"]
     parse --> text["String literals<br/>(//! and /*! */)"]
     parse --> mmd["simple_mermaid::mermaid!(#quot;file#quot;)"]
@@ -182,8 +183,9 @@ flowchart LR
     doc --> transforms["cargo-rdme transforms<br/>hidden lines · rust tags · intralinks"]
     transforms --> inject["cargo-rdme injection<br/>markers · heading levels"]
     inject --> bytes["Serialized README<br/>(LF or CRLF)"]
-    bytes --> check{"--check?"}
-    check -- yes --> cmp["Compare bytes; exit 3 if stale"]
+    bytes -->|single-package CLI| check{"Check mode?"}
+    bytes -->|workspace runner| wrap["Reflow generated paragraphs"] --> check
+    check -- yes --> cmp["Compare bytes; report stale README"]
     check -- no --> write["Write if changed<br/>(git overwrite protection)"]
 ```
 

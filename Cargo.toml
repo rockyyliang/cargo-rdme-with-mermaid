@@ -1,6 +1,6 @@
 [package]
 name = "cargo-rdme-with-mermaid"
-version = "0.1.1"
+version = "0.1.1-reflow-test"
 edition = "2024"
 rust-version = "1.96.0"
 description = "Cargo command that generates your README from crate docs, like cargo-rdme, with simple-mermaid diagrams expanded inline"
