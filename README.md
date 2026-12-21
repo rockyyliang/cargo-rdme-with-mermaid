@@ -44,6 +44,13 @@ cargo rdme-with-mermaid           # write the README
 cargo rdme-with-mermaid --check   # verify it is up to date, without writing
 ```
 
+From a workspace root, select a member by package name:
+
+```bash
+cargo rdme-with-mermaid --workspace-project my-crate          # generate its README
+cargo rdme-with-mermaid --workspace-project my-crate --check  # check without writing
+```
+
 The first run replaces the marker with a `<!-- cargo-rdme start -->` …
 `<!-- cargo-rdme end -->` region. Later runs only replace the content of that region; everything
 outside of it is preserved.
@@ -172,6 +179,7 @@ The extraction stage never executes macros. Other macro-valued doc attributes, s
 
 ```mermaid
 flowchart LR
+    ws["Workspace runner: select members<br/>and apply intralink defaults"] -->|each member| src
     src["Entry file<br/>(src/lib.rs or main.rs)"] --> parse["syn: crate-level<br/>#![doc] attributes"]
     parse --> text["String literals<br/>(//! and /*! */)"]
     parse --> mmd["simple_mermaid::mermaid!(#quot;file#quot;)"]
@@ -182,8 +190,9 @@ flowchart LR
     doc --> transforms["cargo-rdme transforms<br/>hidden lines · rust tags · intralinks"]
     transforms --> inject["cargo-rdme injection<br/>markers · heading levels"]
     inject --> bytes["Serialized README<br/>(LF or CRLF)"]
-    bytes --> check{"--check?"}
-    check -- yes --> cmp["Compare bytes; exit 3 if stale"]
+    bytes -->|single-package CLI| check{"Check mode?"}
+    bytes -->|workspace runner| wrap["Reflow generated paragraphs"] --> check
+    check -- yes --> cmp["Compare bytes; report stale README"]
     check -- no --> write["Write if changed<br/>(git overwrite protection)"]
 ```
 
@@ -269,6 +278,32 @@ let options = resolve_options(CmdOptions { check: true, ..Default::default() }, 
 let report = run(&options, &cwd)?;
 println!("{} diagram(s), {:?}", report.generated.diagrams.len(), report.outcome);
 ```
+
+### Workspace API
+
+For batch generation or checking, embed `workspace::RdmeArgs` in a `clap` parser
+(with the `derive` feature). This example checks all members with marked READMEs when run
+from the workspace root:
+
+```rust
+use cargo_rdme_with_mermaid::workspace::RdmeArgs;
+use clap::Parser;
+
+#[derive(Parser)]
+struct Command {
+    #[command(flatten)]
+    readmes: RdmeArgs,
+}
+
+let command = Command::try_parse_from(["readmes", "check", "--all"])?;
+let root = std::env::current_dir()?;
+command.readmes.run(&root.join("Cargo.toml"), &root)?;
+```
+
+The workspace runner accepts `gen` or `check`. By default it selects the member containing the
+invocation directory. Use repeated `-p NAME` to select specific members, or `--all` as above.
+Workspace `[intralinks]` defaults fill unset crate settings. Top-level generated paragraphs
+wrap at 100 columns (override with `--width`). `gen --force` permits overwriting dirty READMEs.
 
 <!-- cargo-rdme end -->
 

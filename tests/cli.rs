@@ -97,6 +97,74 @@ fn code(output: &Output) -> i32 {
     output.status.code().expect("terminated by signal")
 }
 
+#[test]
+fn workspace_xtask_selects_members_and_checks_without_writing() {
+    use cargo_rdme_with_mermaid::workspace::{Error, RdmeArgs};
+    use clap::Parser;
+    #[derive(Parser)]
+    struct Task {
+        #[command(flatten)]
+        rdme: RdmeArgs,
+    }
+
+    let f = Fixture::new("workspace");
+    f.write(".cargo-rdme.toml", "[intralinks]\nstrip-links = true\n");
+    f.write("crates/alpha/.cargo-rdme.toml", "heading-base-level = 1\n");
+    let run = |args: &[&str], dir: &str| {
+        Task::parse_from(args)
+            .rdme
+            .run(&f.path("Cargo.toml"), &f.path(dir))
+    };
+    let check = ["rdme", "check", "--all"];
+    let alpha = "crates/alpha/ALPHA.md";
+    let original = f.read(alpha);
+    let beta_src = "crates/beta/cli/main.rs";
+    let valid = f.read(beta_src);
+    f.write(beta_src, "fn main() {}\n");
+    let err = run(&["rdme", "check", "-p", "alpha", "-p", "beta"], "").unwrap_err();
+    assert_eq!(err.to_string(), "2 of 2 READMEs failed");
+    let Error::Batch { failures, total: 2 } = err else {
+        panic!("expected batch failure")
+    };
+    let [a, b] = &failures[..] else {
+        panic!("expected both failures")
+    };
+    assert_eq!(a.package, "alpha");
+    assert!(matches!(
+        a.source,
+        cargo_rdme_with_mermaid::Error::CheckReadmeMismatch(_)
+    ));
+    assert_eq!(b.package, "beta");
+    assert!(matches!(
+        b.source,
+        cargo_rdme_with_mermaid::Error::NoRustdoc(_)
+    ));
+    f.write(beta_src, &valid);
+    assert_eq!(f.read(alpha), original);
+    assert!(matches!(run(&["rdme", "gen"], ""), Err(Error::NoMember(_))));
+    assert!(matches!(
+        run(&["rdme", "check", "-p", "unknown"], ""),
+        Err(Error::UnknownMember(_))
+    ));
+    assert!(Task::try_parse_from(["rdme", "gen", "--all", "-p", "alpha"]).is_err());
+    run(&["rdme", "gen"], "crates/alpha/lib").unwrap();
+    let generated = f.read(alpha);
+    assert!(generated.contains("```mermaid"));
+    assert!(matches!(
+        run(&check, ""),
+        Err(Error::Batch {
+            failures,
+            total: 2
+        }) if failures.len() == 1
+    ));
+    run(&["rdme", "gen", "-p", "alpha", "-p", "beta"], "").unwrap();
+    run(&check, "").unwrap();
+    assert_eq!(generated, f.read(alpha));
+    f.write("crates/beta/README.md", "handwritten only\n");
+    f.write("crates/beta/cli/main.rs", "no valid Rust or docs");
+    run(&check, "").unwrap();
+}
+
 fn stderr(output: &Output) -> String {
     String::from_utf8_lossy(&output.stderr).into_owned()
 }

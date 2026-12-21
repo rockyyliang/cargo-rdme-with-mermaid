@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-rdme-with-mermaid"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "cargo-rdme",
  "cargo_metadata",
@@ -182,6 +182,7 @@ dependencies = [
  "dunce",
  "gix",
  "proc-macro2",
+ "pulldown-cmark",
  "quote",
  "simple-mermaid",
  "syn 3.0.9",

@@ -82,13 +82,20 @@ pub fn load_config(
     let Some(path) = find_config_file(dir) else {
         return Ok(None);
     };
-    let text = std::fs::read_to_string(&path).map_err(|source| ConfigError::Read {
-        path: path.clone(),
+    read_config_file(&path, warn).map(Some)
+}
+
+pub(crate) fn read_config_file(
+    path: &Path,
+    warn: impl FnMut(&str),
+) -> Result<ConfigFileOptions, ConfigError> {
+    let text = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
+        path: path.to_owned(),
         source,
     })?;
     let mut options = parse_config(&text, warn).map_err(|e| match e {
         ConfigError::Parse { source, .. } => ConfigError::Parse {
-            path: path.clone(),
+            path: path.to_owned(),
             source,
         },
         e => e,
@@ -98,7 +105,7 @@ pub fn load_config(
         options.readme_path = Some(base.join(readme));
     }
 
-    Ok(Some(options))
+    Ok(options)
 }
 
 fn str_field<'a>(table: Option<&'a toml::Table>, key: &str) -> Option<&'a str> {
