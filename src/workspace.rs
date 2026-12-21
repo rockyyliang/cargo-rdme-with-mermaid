@@ -34,6 +34,16 @@ enum Mode {
     Check,
 }
 
+/// A workspace member whose README could not be generated or checked.
+#[derive(Debug, thiserror::Error)]
+#[error("{package}: {source}")]
+pub struct PackageFailure {
+    /// Cargo package name.
+    pub package: String,
+    /// Error returned while processing this member.
+    pub source: crate::Error,
+}
+
 /// Workspace setup, selection, or batch failure.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -50,10 +60,10 @@ pub enum Error {
     #[error("no workspace crate is named `{0}`")]
     UnknownMember(String),
     /// One or more members failed; their individual diagnostics have been printed.
-    #[error("{failed} of {total} READMEs failed")]
+    #[error("{} of {total} READMEs failed", .failures.len())]
     Batch {
-        /// Number of unsuccessful members.
-        failed: usize,
+        /// Errors for unsuccessful members in processing order.
+        failures: Vec<PackageFailure>,
         /// Number of selected members.
         total: usize,
     },
@@ -121,25 +131,29 @@ impl RdmeArgs {
                 })
                 .collect::<Result<Vec<_>, _>>()?
         };
-        let mut failed = 0;
+        let mut failures = Vec::new();
         for p in &selected {
             match self.process(p, &defaults) {
                 Ok(update::Outcome::Updated) => eprintln!("updated: {}", p.name),
                 Ok(update::Outcome::UpToDate) => (),
                 Err(e) => {
-                    failed += 1;
-                    eprintln!("error: {}: {e}", p.name);
-                    if matches!(e, crate::Error::CheckReadmeMismatch(_)) {
+                    let failure = PackageFailure {
+                        package: p.name.to_string(),
+                        source: e,
+                    };
+                    eprintln!("error: {failure}");
+                    if matches!(failure.source, crate::Error::CheckReadmeMismatch(_)) {
                         eprintln!("  run `cargo xtask rdme gen -p {}` to update it", p.name);
                     }
+                    failures.push(failure);
                 }
             }
         }
-        if failed == 0 {
+        if failures.is_empty() {
             Ok(())
         } else {
             Err(Error::Batch {
-                failed,
+                failures,
                 total: selected.len(),
             })
         }

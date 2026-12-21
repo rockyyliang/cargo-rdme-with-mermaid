@@ -118,13 +118,28 @@ fn workspace_xtask_selects_members_and_checks_without_writing() {
     let check = ["rdme", "check", "--all"];
     let alpha = "crates/alpha/ALPHA.md";
     let original = f.read(alpha);
+    let beta_src = "crates/beta/cli/main.rs";
+    let valid = f.read(beta_src);
+    f.write(beta_src, "fn main() {}\n");
+    let err = run(&["rdme", "check", "-p", "alpha", "-p", "beta"], "").unwrap_err();
+    assert_eq!(err.to_string(), "2 of 2 READMEs failed");
+    let Error::Batch { failures, total: 2 } = err else {
+        panic!("expected batch failure")
+    };
+    let [a, b] = &failures[..] else {
+        panic!("expected both failures")
+    };
+    assert_eq!(a.package, "alpha");
     assert!(matches!(
-        run(&check, ""),
-        Err(Error::Batch {
-            failed: 2,
-            total: 2
-        })
+        a.source,
+        cargo_rdme_with_mermaid::Error::CheckReadmeMismatch(_)
     ));
+    assert_eq!(b.package, "beta");
+    assert!(matches!(
+        b.source,
+        cargo_rdme_with_mermaid::Error::NoRustdoc(_)
+    ));
+    f.write(beta_src, &valid);
     assert_eq!(f.read(alpha), original);
     assert!(matches!(run(&["rdme", "gen"], ""), Err(Error::NoMember(_))));
     assert!(matches!(
@@ -138,9 +153,9 @@ fn workspace_xtask_selects_members_and_checks_without_writing() {
     assert!(matches!(
         run(&check, ""),
         Err(Error::Batch {
-            failed: 1,
+            failures,
             total: 2
-        })
+        }) if failures.len() == 1
     ));
     run(&["rdme", "gen", "-p", "alpha", "-p", "beta"], "").unwrap();
     run(&check, "").unwrap();
