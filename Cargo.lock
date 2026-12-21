@@ -174,7 +174,7 @@ dependencies = [
 
 [[package]]
 name = "cargo-rdme-with-mermaid"
-version = "0.1.1-reflow-test"
+version = "0.1.1"
 dependencies = [
  "cargo-rdme",
  "cargo_metadata",
