@@ -44,6 +44,13 @@ cargo rdme-with-mermaid           # write the README
 cargo rdme-with-mermaid --check   # verify it is up to date, without writing
 ```
 
+From a workspace root, select a member by package name:
+
+```bash
+cargo rdme-with-mermaid --workspace-project my-crate          # generate its README
+cargo rdme-with-mermaid --workspace-project my-crate --check  # check without writing
+```
+
 The first run replaces the marker with a `<!-- cargo-rdme start -->` …
 `<!-- cargo-rdme end -->` region. Later runs only replace the content of that region; everything
 outside of it is preserved.
@@ -272,29 +279,29 @@ let report = run(&options, &cwd)?;
 println!("{} diagram(s), {:?}", report.generated.diagrams.len(), report.outcome);
 ```
 
-### Workspace xtasks
+### Workspace API
 
-Add this crate and `clap` (with `derive`) to a workspace's `xtask` package. For an xtask
-located directly under the workspace root, the following implements `cargo xtask rdme`:
+For batch generation or checking, embed `workspace::RdmeArgs` in a `clap` parser
+(with the `derive` feature). This example checks all members with marked READMEs when run
+from the workspace root:
 
 ```rust
 use cargo_rdme_with_mermaid::workspace::RdmeArgs;
 use clap::Parser;
-use std::path::Path;
 
 #[derive(Parser)]
-enum Task { Rdme(RdmeArgs) }
-
-fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let Task::Rdme(args) = Task::parse();
-    let manifest = Path::new(env!("CARGO_MANIFEST_DIR")).join("../Cargo.toml");
-    Ok(args.run(&manifest, &std::env::current_dir()?)?)
+struct Command {
+    #[command(flatten)]
+    readmes: RdmeArgs,
 }
+
+let command = Command::try_parse_from(["readmes", "check", "--all"])?;
+let root = std::env::current_dir()?;
+command.readmes.run(&root.join("Cargo.toml"), &root)?;
 ```
 
-With `xtask = "run --quiet --package xtask --"` under `[alias]` in `.cargo/config.toml`, run
-`cargo xtask rdme gen` inside a member or `cargo xtask rdme check --all` from the workspace.
-Use repeated `-p NAME` to select specific members. `--all` selects members with marked READMEs.
+The workspace runner accepts `gen` or `check`. By default it selects the member containing the
+invocation directory. Use repeated `-p NAME` to select specific members, or `--all` as above.
 Workspace `[intralinks]` defaults fill unset crate settings. Top-level generated paragraphs
 wrap at 100 columns (override with `--width`). `gen --force` permits overwriting dirty READMEs.
 
